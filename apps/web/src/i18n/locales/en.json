@@ -1014,7 +1014,8 @@
       "markDone": "Mark done",
       "refund": "Refund",
       "refunds": "Refunded",
-      "refundedAmount": "refunded {{amount}}"
+      "refundedAmount": "refunded {{amount}}",
+      "netTotal": "Net after refunds"
     },
     "openOrders": {
       "button": "Open orders",
@@ -1026,7 +1027,8 @@
         "open": "Open",
         "paid": "Paid"
       },
-      "nonePaid": "No order was paid at this branch yet."
+      "nonePaid": "No order was paid at this branch yet.",
+      "earlier": "from an earlier day"
     },
     "void": {
       "title": "Void {{what}}",
@@ -1164,7 +1166,8 @@
     },
     "shift": {
       "since": "Shift since {{time}}",
-      "close": "Close shift"
+      "close": "Close shift",
+      "stale": "This shift has been open since {{date}}. Close it and open a new shift for today."
     },
     "refund": {
       "title": "Refund order {{number}}",

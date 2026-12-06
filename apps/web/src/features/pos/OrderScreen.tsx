@@ -160,7 +160,16 @@ export function OrderScreen({ terminal, shift, onCloseShift }: OrderScreenProps)
     hourCycle: 'h23',
   });
   const clock = timeFormat.format(now);
-  const timeOf = (iso: string) => timeFormat.format(new Date(iso));
+  const dayFormat = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-u-nu-latn' : 'en-GB', {
+    day: '2-digit',
+    month: 'short',
+  });
+  const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  const timeOf = (iso: string) =>
+    sameDay(new Date(iso), now)
+      ? timeFormat.format(new Date(iso))
+      : `${dayFormat.format(new Date(iso))} ${timeFormat.format(new Date(iso))}`;
+  const staleShift = !sameDay(new Date(shift.openedAt), now);
 
   function pick(next: Choosing) {
     // A dish without choices goes straight onto the order.
@@ -223,6 +232,18 @@ export function OrderScreen({ terminal, shift, onCloseShift }: OrderScreenProps)
             />
           </div>
         </header>
+
+        {staleShift && (
+          <div
+            data-testid="stale-shift"
+            className="flex items-center justify-between gap-3 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+          >
+            <span>{t('pos.shift.stale', { date: dayFormat.format(new Date(shift.openedAt)) })}</span>
+            <button type="button" onClick={onCloseShift} className="rounded px-2 font-semibold underline">
+              {t('pos.shift.close')}
+            </button>
+          </div>
+        )}
 
         {notice && (
           <div
