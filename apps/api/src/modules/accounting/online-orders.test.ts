@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
+import type { OnlineOrderResult } from './online-orders';
 import { createTestPrisma, resetDatabase, testConfig } from '../../../test/helpers';
 import { createMenuWorld, type MenuWorld } from '../../../test/menu-world';
 import { as, signIn } from '../../../test/users-world';
@@ -36,8 +37,10 @@ beforeEach(async () => {
 });
 
 const auth = () => ({ Authorization: `Bearer ${key}` });
-const place = (body: object) =>
-  request(app).post('/api/v1/accounting/online/orders').set(auth()).send(body);
+const place = async (body: object) => {
+  const res = await request(app).post('/api/v1/accounting/online/orders').set(auth()).send(body);
+  return { status: res.status, body: res.body as OnlineOrderResult };
+};
 
 const order = (extra: object = {}) => ({
   id: randomUUID(),
@@ -94,7 +97,7 @@ describe('website orders', () => {
       .get(`/api/v1/accounting/online/orders/${body.id}`)
       .set(auth());
     expect(status.status).toBe(200);
-    expect(status.body.id).toBe(body.id);
+    expect((status.body as OnlineOrderResult).id).toBe(body.id);
   });
 
   it('sends an unpaid order to the kitchen and leaves it open for the counter', async () => {
