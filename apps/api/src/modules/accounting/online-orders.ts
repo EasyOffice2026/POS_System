@@ -41,6 +41,12 @@ export const onlineOrderSchema = z.strictObject({
     .strictObject({ method: z.string().min(1).max(40), reference: z.string().max(100).optional() })
     .optional(),
 });
+export const onlineSettleSchema = z.strictObject({
+  method: z.string().min(1).max(40),
+  reference: z.string().max(100).optional(),
+});
+export type OnlineSettleInput = z.infer<typeof onlineSettleSchema>;
+
 export type OnlineOrderInput = z.infer<typeof onlineOrderSchema>;
 
 export interface OnlineOrderResult {
@@ -132,6 +138,31 @@ export function createOnlineOrders({
     };
   }
 
+  async function payNow(
+    ctx: ActorContext,
+    orderId: string,
+    branchId: string,
+    payment: { method: string; reference?: string | undefined },
+  ) {
+    const shift = await prisma.shift.findFirst({
+      where: { branchId, openedById: ctx.auth.sub, status: 'open' },
+      select: { id: true },
+    });
+    if (!shift) await shifts.open(ctx, { branchId, openingCash: '0.000' }, META);
+    const current = await orders.get(ctx, orderId);
+    await orders.pay(ctx, orderId, {
+      tenders: [
+        {
+          id: stableId(orderId, 'payment'),
+          method: payment.method,
+          amount: current.total,
+          ...(payment.method === 'cash' ? { tendered: current.total } : {}),
+          ...(payment.reference ? { reference: payment.reference.slice(0, 40) } : {}),
+        },
+      ],
+    });
+  }
+
   return {
     async menu(branchId: string): Promise<BranchMenu> {
       const ctx = await actor(await brandOf(branchId));
@@ -181,31 +212,25 @@ export function createOnlineOrders({
       }
 
       if (input.payment) {
-        const shift = await prisma.shift.findFirst({
-          where: { branchId: input.branchId, openedById: ctx.auth.sub, status: 'open' },
-          select: { id: true },
-        });
-        if (!shift)
-          await shifts.open(ctx, { branchId: input.branchId, openingCash: '0.000' }, META);
-        const current = await orders.get(ctx, order.id);
-        await orders.pay(ctx, order.id, {
-          tenders: [
-            {
-              id: stableId(order.id, 'payment'),
-              method: input.payment.method,
-              amount: current.total,
-              ...(input.payment.reference
-                ? { reference: input.payment.reference.slice(0, 40) }
-                : {}),
-            },
-          ],
-        });
+        await payNow(ctx, order.id, input.branchId, input.payment);
       } else {
         await orders.send(ctx, order.id).catch((error: unknown) => {
           if ((error as { code?: string }).code !== 'NOTHING_TO_SEND') throw error;
         });
       }
       return { order: await result(ctx, order.id), created };
+    },
+
+    // Paid at the door or the counter, once the order is handed over.
+    async settle(id: string, payment: OnlineSettleInput): Promise<OnlineOrderResult> {
+      const row = await prisma.order.findUnique({
+        where: { id },
+        select: { brandId: true, branchId: true, status: true },
+      });
+      if (!row) throw errors.notFound('Order');
+      const ctx = await actor(row.brandId);
+      if (row.status === 'open') await payNow(ctx, id, row.branchId, payment);
+      return result(ctx, id);
     },
 
     async get(id: string): Promise<OnlineOrderResult> {

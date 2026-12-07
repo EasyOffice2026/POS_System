@@ -1,4 +1,4 @@
-import { type OnlineOrders, onlineOrderSchema } from './online-orders';
+import { type OnlineOrders, onlineOrderSchema, onlineSettleSchema } from './online-orders';
 import { type Request, type RequestHandler, Router } from 'express';
 import { z } from 'zod';
 import { requirePermission } from '../../middleware/authorize';
@@ -87,6 +87,10 @@ export function createAccountingRouter({
     router.post('/online/orders', async (req, res) => {
       const { order, created } = await online.place(parseWith(onlineOrderSchema, req.body));
       res.status(created ? 201 : 200).json(order);
+    });
+    router.post('/online/orders/:id/settle', async (req, res) => {
+      const { id } = parseWith(orderParams, req.params);
+      res.json(await online.settle(id, parseWith(onlineSettleSchema, req.body)));
     });
     router.get('/online/orders/:id', async (req, res) => {
       res.json(await online.get(parseWith(orderParams, req.params).id));

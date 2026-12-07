@@ -111,6 +111,15 @@ describe('website orders', () => {
     });
     expect(row.status).toBe('open');
     expect(row.lines.every((line) => line.status !== 'pending')).toBe(true);
+
+    const settled = await request(app)
+      .post(`/api/v1/accounting/online/orders/${body.id}/settle`)
+      .set(auth())
+      .send({ method: 'cash' });
+    expect(settled.status).toBe(200);
+    expect((settled.body as OnlineOrderResult).paid).toBe(true);
+    const payments = await prisma.payment.findMany({ where: { orderId: body.id } });
+    expect(payments.map((p) => [p.method, p.amount.toFixed(3)])).toEqual([['cash', '30.000']]);
   });
 
   it('refuses a way to pay the brand does not take', async () => {
