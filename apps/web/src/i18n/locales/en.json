@@ -1015,7 +1015,8 @@
       "refund": "Refund",
       "refunds": "Refunded",
       "refundedAmount": "refunded {{amount}}",
-      "netTotal": "Net after refunds"
+      "netTotal": "Net after refunds",
+      "deliveryCharge": "Delivery charge"
     },
     "openOrders": {
       "button": "Open orders",

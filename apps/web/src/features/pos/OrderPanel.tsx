@@ -656,6 +656,14 @@ export function OrderPanel(props: OrderPanelProps) {
             </dd>
           </div>
         )}
+        {order && Number(order.deliveryCharge) > 0 && (
+          <div className="flex justify-between text-money">
+            <dt>{t('pos.order.deliveryCharge')}</dt>
+            <dd data-testid="order-delivery-charge" className="num">
+              <Price value={order.deliveryCharge} />
+            </dd>
+          </div>
+        )}
         {order && Number(order.refunded) > 0 && (
           <div className="flex justify-between text-danger">
             <dt>{t('pos.order.refunds')}</dt>

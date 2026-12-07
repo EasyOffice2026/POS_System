@@ -1035,7 +1035,8 @@
       "refund": "استرداد",
       "refunds": "مسترد",
       "refundedAmount": "مسترد {{amount}}",
-      "netTotal": "الصافي بعد الاسترداد"
+      "netTotal": "الصافي بعد الاسترداد",
+      "deliveryCharge": "رسوم التوصيل"
     },
     "openOrders": {
       "button": "الطلبات المفتوحة",

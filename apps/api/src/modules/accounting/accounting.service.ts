@@ -61,6 +61,8 @@ export interface BranchDay {
   net: Money;
   payments: Map<string, MethodLine>;
   refunds: Map<string, MethodLine>;
+  // The delivery charges inside the sales, by the way they were paid.
+  deliveryCharges: Map<string, MethodLine>;
   cashDifference: Money;
   costOfSales: Money;
   waste: Money;
@@ -259,6 +261,7 @@ export function createAccountingService({ prisma, now }: AccountingDeps) {
             net: zero(),
             payments: new Map(),
             refunds: new Map(),
+            deliveryCharges: new Map(),
             cashDifference: zero(),
             costOfSales: zero(),
             waste: zero(),
@@ -326,6 +329,23 @@ export function createAccountingService({ prisma, now }: AccountingDeps) {
         const entry = dayFor(row.branchId, day(row.order.businessDate));
         if (entry)
           addMethod(entry.payments, row.method, row.methodName, row.amount, row.commission);
+      }
+
+      // A delivery charge counts under the way of payment that paid most of its order.
+      const charged = await prisma.order.findMany({
+        where: { businessDate, status: 'paid', deliveryCharge: { gt: 0 } },
+        select: {
+          branchId: true,
+          businessDate: true,
+          deliveryCharge: true,
+          payments: { select: { method: true, methodName: true, amount: true } },
+        },
+      });
+      for (const row of charged) {
+        const entry = dayFor(row.branchId, day(row.businessDate));
+        const main = [...row.payments].sort((a, b) => b.amount.comparedTo(a.amount))[0];
+        if (entry && main)
+          addMethod(entry.deliveryCharges, main.method, main.methodName, row.deliveryCharge, zero());
       }
 
       const refunds = await prisma.refund.findMany({
@@ -419,6 +439,11 @@ export function createAccountingService({ prisma, now }: AccountingDeps) {
             name: line.name,
             amount: text(line.amount),
             commission: text(line.commission),
+          })),
+          deliveryCharges: [...entry.deliveryCharges.values()].map((line) => ({
+            method: line.method,
+            name: line.name,
+            amount: text(line.amount),
           })),
           cashDifference: text(entry.cashDifference),
           costOfSales: text(entry.costOfSales),

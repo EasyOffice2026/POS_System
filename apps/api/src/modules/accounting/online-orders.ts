@@ -25,6 +25,11 @@ export const onlineOrderSchema = z.strictObject({
   }),
   address: z.string().trim().max(300).optional(),
   note: z.string().trim().max(150).optional(),
+  // The delivery fee the website charged; only on a delivery order.
+  deliveryCharge: z
+    .string()
+    .regex(/^\d{1,4}(\.\d{1,3})?$/, 'DELIVERY_CHARGE_INVALID')
+    .optional(),
   lines: z
     .array(
       z.strictObject({
@@ -189,6 +194,15 @@ export function createOnlineOrders({
           : {}),
       });
       if (order.status !== 'open') return { order: await result(ctx, order.id), created: false };
+      if (input.type === 'delivery' && input.deliveryCharge && Number(input.deliveryCharge) > 0) {
+        await prisma.order.update({
+          where: { id: order.id },
+          data: {
+            deliveryCharge: input.deliveryCharge,
+            total: { increment: input.deliveryCharge },
+          },
+        });
+      }
 
       for (const [index, line] of input.lines.entries()) {
         await orders.addLine(ctx, order.id, {

@@ -55,6 +55,7 @@ export function order(overrides: Partial<Order> = {}): Order {
     customer: null,
     pointsRedeemed: 0,
     pointsDiscount: '0.000',
+    deliveryCharge: '0.000',
     pointsEarned: 0,
     table: null,
     billPrintedAt: null,

@@ -123,6 +123,7 @@ function orderFields(row: OrderRow, { customer = null, table = null }: OrderLink
       : null,
     pointsRedeemed: row.pointsRedeemed,
     pointsDiscount: row.pointsDiscount.toFixed(3),
+    deliveryCharge: row.deliveryCharge.toFixed(3),
     pointsEarned: row.pointsEarned,
     table: table ? { id: table.id, name: table.name, area: table.area } : null,
     billPrintedAt: iso(row.billPrintedAt),
@@ -218,5 +219,7 @@ export function totalsOf(order: OrderRow, lines: LineRow[], promotionDiscount = 
   const pointsRedeemed =
     pointValue > 0 ? Math.min(order.pointsRedeemed, Math.ceil(left / pointValue)) : 0;
   const points = Math.min(pointsRedeemed * pointValue, left);
-  return { subtotal, promotions, discount, pointsRedeemed, points, total: left - points };
+  // The delivery charge is paid on top and is never discounted.
+  const delivery = mils(order.deliveryCharge);
+  return { subtotal, promotions, discount, pointsRedeemed, points, total: left - points + delivery };
 }

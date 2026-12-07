@@ -100,6 +100,43 @@ describe('website orders', () => {
     expect((status.body as OnlineOrderResult).id).toBe(body.id);
   });
 
+  it('adds the delivery charge on top of the food and reports it with the day', async () => {
+    await prisma.branch.update({
+      where: { id: world.mall.id },
+      data: { config: { orderTypes: { dine_in: true, takeaway: true, delivery: true } } },
+    });
+    const body = order({
+      type: 'delivery',
+      address: 'Jahra, Block 4',
+      deliveryCharge: '0.500',
+      payment: { method: 'website' },
+    });
+    const placed = await place(body);
+    expect(placed.status).toBe(201);
+    expect(placed.body).toMatchObject({ paid: true, total: '30.500' });
+    const row = await prisma.order.findUniqueOrThrow({
+      where: { id: body.id },
+      include: { payments: true },
+    });
+    expect(row.deliveryCharge.toFixed(3)).toBe('0.500');
+    expect(row.payments.map((p) => p.amount.toFixed(3))).toEqual(['30.500']);
+
+    const takeaway = await place(order({ deliveryCharge: '0.500' }));
+    expect(takeaway.body.total).toBe('30.000');
+
+    const date = placed.body.businessDate;
+    const days = await request(app)
+      .get(`/api/v1/accounting/days?from=${date}&to=${date}`)
+      .set(auth());
+    expect(days.status).toBe(200);
+    const mall = (
+      days.body as { days: { branchId: string; deliveryCharges: { method: string; amount: string }[] }[] }
+    ).days.find((d) => d.branchId === world.mall.id);
+    expect(mall?.deliveryCharges).toEqual([
+      { method: 'website', name: expect.any(Object) as object, amount: '0.500' },
+    ]);
+  });
+
   it('sends an unpaid order to the kitchen and leaves it open for the counter', async () => {
     const body = order();
     const res = await place(body);

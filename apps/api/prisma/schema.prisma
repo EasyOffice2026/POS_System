@@ -420,6 +420,8 @@ model Order {
   customerId           String?       @map("customer_id") @db.Uuid
   pointsRedeemed       Int           @default(0) @map("points_redeemed")
   pointsDiscount       Decimal       @default(0) @map("points_discount") @db.Decimal(15, 3)
+  // What the customer pays for delivery on top of the food, e.g. a website delivery fee.
+  deliveryCharge       Decimal       @default(0) @map("delivery_charge") @db.Decimal(15, 3)
   pointsEarned         Int           @default(0) @map("points_earned")
   // The table of a dine-in order (docs/specs/023-floor-plan.md). The open key equals the table
   // while the order is open and is null after, so a table holds one open order at most.

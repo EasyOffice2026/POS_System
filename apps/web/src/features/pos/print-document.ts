@@ -188,6 +188,13 @@ export function receiptDocument(
       end: money(order.pointsDiscount, words, '− '),
     });
   }
+  if (Number(order.deliveryCharge) > 0) {
+    lines.push({
+      kind: 'row',
+      start: t('pos.order.deliveryCharge'),
+      end: money(order.deliveryCharge, words),
+    });
+  }
   lines.push({
     kind: 'row',
     start: t('pos.order.total'),

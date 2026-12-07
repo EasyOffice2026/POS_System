@@ -187,6 +187,8 @@ const orderFields = {
   customer: orderCustomerSchema.nullable(),
   pointsRedeemed: z.number().int(),
   pointsDiscount: z.string(),
+  // Paid on top of the food on a delivery order; '0.000' when there is none.
+  deliveryCharge: z.string(),
   pointsEarned: z.number().int(),
   // The table of a dine-in order, and when its bill was printed (docs/specs/023-floor-plan.md).
   table: orderTableSchema.nullable(),
