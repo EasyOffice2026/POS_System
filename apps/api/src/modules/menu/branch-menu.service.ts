@@ -119,6 +119,7 @@ export function createBranchMenuService({ cache }: Pick<MenuDeps, 'cache'>) {
       brandId,
       currency: CURRENCY,
       timezone: branch.timezone,
+      dayEndsAt: config.dayEndsAt,
       kitchen: config.kitchen,
       orderTypes: offeredOrderTypes(config.orderTypes),
       // Enough to leave a job for the bridge; the addresses stay on the server (spec 028).

@@ -13,11 +13,19 @@ interface OpenOrdersDialogProps {
   currentId: string | null;
   onOpen: (id: string) => void;
   onClose: () => void;
+  // Whether an order is from an earlier business day of the branch.
+  earlierDay?: (iso: string) => boolean;
 }
 
 // The orders still open at the branch, newest first, to pick one up again (spec 006, rule 12),
 // and the paid ones, to refund one (spec 011).
-export function OpenOrdersDialog({ branchId, currentId, onOpen, onClose }: OpenOrdersDialogProps) {
+export function OpenOrdersDialog({
+  branchId,
+  currentId,
+  onOpen,
+  onClose,
+  earlierDay,
+}: OpenOrdersDialogProps) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<Tab>('open');
   const orders = useQuery({
@@ -32,7 +40,6 @@ export function OpenOrdersDialog({ branchId, currentId, onOpen, onClose }: OpenO
     minute: '2-digit',
     hourCycle: 'h23',
   });
-  const today = new Date().toDateString();
 
   const tabButton = (key: Tab) => (
     <button
@@ -82,8 +89,10 @@ export function OpenOrdersDialog({ branchId, currentId, onOpen, onClose }: OpenO
                   {t(`pos.order.types.${order.type}`)}
                   {order.table && ` · ${t('pos.table.name', { name: order.table.name })}`} ·{' '}
                   {time.format(new Date(order.createdAt))} ·{' '}
-                  {tab === 'open' && new Date(order.createdAt).toDateString() !== today && (
-                    <span className="font-semibold text-amber-700">{t('pos.openOrders.earlier')} · </span>
+                  {tab === 'open' && earlierDay?.(order.createdAt) && (
+                    <span className="font-semibold text-amber-700">
+                      {t('pos.openOrders.earlier')} ·{' '}
+                    </span>
                   )}
                   {t('pos.openOrders.lines', { count: order.lineCount })}
                   {Number(order.refunded) > 0 &&

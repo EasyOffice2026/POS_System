@@ -168,6 +168,8 @@ export const branchMenuSchema = z.object({
   currency: z.literal(CURRENCY),
   // The branch's time zone, so a schedule is read on the branch's clock.
   timezone: z.string(),
+  // When the branch's business day ends, e.g. 04:00 for a branch open past midnight.
+  dayEndsAt: z.string().optional(),
   // Whether orders go to the kitchen screen and a slip prints (spec 027).
   kitchen: kitchenSettingsSchema,
   // The order types the branch offers, in the till's order (spec 026).
