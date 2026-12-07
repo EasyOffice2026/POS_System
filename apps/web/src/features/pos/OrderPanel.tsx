@@ -6,6 +6,7 @@ import {
   type OrderLine,
   type OrderTable,
   type OrderType,
+  fromMils,
   toMils,
 } from '@pos/shared';
 import {
@@ -464,7 +465,9 @@ export function OrderPanel(props: OrderPanelProps) {
   const { t, i18n } = useTranslation();
   const open = !order || order.status === 'open';
   const lines = order?.lines ?? [];
-  const pending = lines.filter((line) => line.status === 'pending').length;
+  const pending = lines
+    .filter((line) => line.status === 'pending')
+    .reduce((count, line) => count + line.quantity, 0);
   const live = lines.filter((line) => line.status !== 'voided').length;
 
   const typeButton = (key: OrderType) => (
@@ -667,6 +670,14 @@ export function OrderPanel(props: OrderPanelProps) {
             <Price value={order?.total ?? '0.000'} />
           </dd>
         </div>
+        {order && Number(order.refunded) > 0 && (
+          <div className="flex items-baseline justify-between text-ink">
+            <dt className="font-bold">{t('pos.order.netTotal')}</dt>
+            <dd data-testid="order-net-total" className="num font-bold">
+              <Price value={fromMils(toMils(order.total) - toMils(order.refunded))} />
+            </dd>
+          </div>
+        )}
         {order && order.pointsEarned > 0 && (
           <div className="flex justify-between text-xs">
             <dt>{t('pos.points.earned')}</dt>
