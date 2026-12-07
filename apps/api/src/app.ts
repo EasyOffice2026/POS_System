@@ -18,6 +18,7 @@ import {
   createIntegrationKeysRouter,
 } from './modules/accounting/accounting.router';
 import { createAccountingService } from './modules/accounting/accounting.service';
+import { createOnlineOrders } from './modules/accounting/online-orders';
 import { createAccountingNotifier } from './modules/accounting/notifier';
 import { createAuthRouter } from './modules/auth/auth.router';
 import { createAuthService } from './modules/auth/auth.service';
@@ -216,7 +217,16 @@ export function createApp({
   // The ERP is not a person: it reads with an integration key (docs/specs/029-erp-link.md).
   v1.use(
     '/accounting',
-    createAccountingRouter({ service: accountingService, stockPosts: config.purchasingInErp }),
+    createAccountingRouter({
+      service: accountingService,
+      stockPosts: config.purchasingInErp,
+      online: createOnlineOrders({
+        prisma,
+        orders: ordersService,
+        shifts: shiftsService,
+        menu: menuService,
+      }),
+    }),
   );
   app.use('/api/v1', v1);
 

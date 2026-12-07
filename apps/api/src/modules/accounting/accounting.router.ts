@@ -1,3 +1,4 @@
+import { type OnlineOrders, onlineOrderSchema } from './online-orders';
 import { type Request, type RequestHandler, Router } from 'express';
 import { z } from 'zod';
 import { requirePermission } from '../../middleware/authorize';
@@ -57,10 +58,13 @@ const createKeyBody = z.strictObject({ name: z.string().trim().min(1).max(100) }
 export function createAccountingRouter({
   service,
   stockPosts = false,
+  online,
 }: {
   service: AccountingService;
   // Only when purchasing is in the ERP may it post stock; otherwise the keys only read.
   stockPosts?: boolean;
+  // Website orders, when the website sells the POS menu.
+  online?: OnlineOrders;
 }): Router {
   const router = Router();
 
@@ -73,6 +77,21 @@ export function createAccountingRouter({
     next();
   };
   router.use(authenticateKey);
+
+  if (online) {
+    const branchQuery = z.object({ branchId: z.uuid() });
+    const orderParams = z.object({ id: z.uuid() });
+    router.get('/online/menu', async (req, res) => {
+      res.json(await online.menu(parseWith(branchQuery, req.query).branchId));
+    });
+    router.post('/online/orders', async (req, res) => {
+      const { order, created } = await online.place(parseWith(onlineOrderSchema, req.body));
+      res.status(created ? 201 : 200).json(order);
+    });
+    router.get('/online/orders/:id', async (req, res) => {
+      res.json(await online.get(parseWith(orderParams, req.params).id));
+    });
+  }
 
   router.get('/structure', async (_req, res) => {
     res.json(await service.structure());
