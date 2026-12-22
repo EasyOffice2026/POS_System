@@ -4,12 +4,12 @@ How to run the system for real: what it is made of, what it needs, how to put a 
 
 ## What runs
 
-| Part     | Image                                 | What it does                                                                                                                                                        |
-| -------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API      | `apps/api/Dockerfile`                 | The Node API on port 3000, as an unprivileged user. Checks: `GET /api/v1/health` (the process is up) and `GET /api/v1/health/ready` (it also reaches the database). |
-| Tools    | `apps/api/Dockerfile`, target `tools` | Applies the database migrations (its default command), and makes the first group admin. Runs, then stops.                                                           |
-| Web      | `apps/web/Dockerfile`                 | nginx on port 8080: the built web app, the security headers, and `/api` passed on to the API at `API_URL`. Check: `GET /healthz`.                                   |
-| Database | Hosted PostgreSQL (Supabase)          | Everything the system keeps. Not in an image.                                                                                                                       |
+| Part     | Image                                 | What it does                                                                                                                                                                                                            |
+| -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API      | `apps/api/Dockerfile`                 | The Node API on port 3000, as an unprivileged user. Checks: `GET /api/v1/health` (the process is up) and `GET /api/v1/health/ready` (it also reaches the database, and the database has every migration of this build). |
+| Tools    | `apps/api/Dockerfile`, target `tools` | Applies the database migrations (its default command), and makes the first group admin. Runs, then stops.                                                                                                               |
+| Web      | `apps/web/Dockerfile`                 | nginx on port 8080: the built web app, the security headers, and `/api` passed on to the API at `API_URL`. Check: `GET /healthz`.                                                                                       |
+| Database | Hosted PostgreSQL (Supabase)          | Everything the system keeps. Not in an image.                                                                                                                                                                           |
 
 HTTPS is ended in front of the web container, by the host's load balancer or a proxy on the server (Caddy, nginx, a cloud load balancer). Browsers only ever talk to that address; the API is not reachable from outside.
 
@@ -66,10 +66,25 @@ docker compose -f deploy/compose.production.yml --env-file deploy/.env.productio
 
 To go back, start the images of the previous version. Migrations are not undone automatically; a release that needs that says how.
 
+## Before a release
+
+Code whose migrations the database has not had fails at its first query of the new table or column; a missed migration took the live site down twice. Two checks catch it, both read-only:
+
+- **`npm run db:check`** compares the migrations of the checkout (`apps/api/prisma/migrations`) with the database's `_prisma_migrations` table. Exit code 0: up to date. 1: migrations are missing, and their names are printed. 2: the database cannot be read. It takes `DATABASE_URL` from the shell first, then from the `.env` at the root, and never prints the address.
+- **`GET /api/v1/health/ready`** answers 503 with the code `MIGRATIONS_PENDING` and the missing names in `details.missing` while the database lacks a migration of the build that is running. `GET /api/v1/health` is not affected.
+
+**On Vercel (the live site).** Merging to `main` is the release: Vercel builds and serves it within minutes, and the previews of a branch use the live database too. So before merging, on a developer's machine, in a checkout of the branch to merge, with `DATABASE_URL` set to the **session pooler** address (port 5432) of the live project:
+
+1. `npm run db:check`. Exit code 0: merge.
+2. Exit code 1: apply the migrations first with `npm run db:deploy` (`prisma migrate deploy`; never `npm run db:migrate`, which is for a developer's own database), run `npm run db:check` again until it passes, then merge. Migrations only add (section "A new version", step 3), so the version that is live keeps working with them.
+3. When Vercel has finished, open `https://<address>/api/v1/health/ready`. `{"status":"ok","service":"api"}` is right; `MIGRATIONS_PENDING` means step 2 was missed: apply the migrations it names at once, or promote the previous deployment under Vercel → Deployments until they are in.
+
+**With Docker.** The tools image applies the migrations before the new API starts (section "A new version"); `docker run --rm -e DATABASE_URL pos-api-tools npm run db:check` confirms it.
+
 ## Watching it
 
 - **Logs.** The API writes one line of JSON per request to standard output: time, level, `requestId`, method, path (without its query), status, milliseconds and address. No token, password, body or query is written. Each answer carries the same id in `X-Request-Id`, and an unexpected error is logged with it, so a cashier's "it failed at 12:04" can be found. Keep the logs 30 days in the host's log viewer.
-- **Health.** Point the host's checks at `/api/v1/health/ready` (API) and `/healthz` (web). The images also declare Docker health checks.
+- **Health.** Point the host's checks at `/api/v1/health/ready` (API) and `/healthz` (web). The images also declare Docker health checks. Vercel has no check of its own: point an uptime monitor at `/api/v1/health/ready`, which also fails while migrations are missing (section "Before a release").
 - **Alerts.** Alert on: the readiness check failing, answers with status 500 or more in the log (`"level":"error"`), and the database's connections or storage near the plan's limits. An error tracker (Sentry or similar) can be added once the client chooses one.
 - **Load.** Before launch and after big changes, run the load test of `docs/load-test.md` against a copy, never the live database.
 
@@ -102,9 +117,9 @@ Vercel sets `NODE_ENV=production` itself. The region is `fra1` (Frankfurt) in `v
 
 **Steps.**
 
-1. Apply the migrations and make the first admin from a developer's machine, with `DATABASE_URL` set to the session pooler address of the live project (sections "First time", steps 3 and 4).
+1. Apply the migrations and make the first admin from a developer's machine, with `DATABASE_URL` set to the session pooler address of the live project (sections "First time", steps 3 and 4). For every later release, see "Before a release".
 2. In Vercel, import the repository, keep the root directory `./`, add the settings above, and deploy. Vercel builds both services from `vercel.json`; the API's build makes `apps/api/dist/vercel.js` with `npm run build:vercel`, and `apps/api/vercel-entry.mjs` (the entry file named in `vercel.json`, which Vercel wants to see before it builds) loads it.
-3. Open `https://<project>.vercel.app/api/v1/health/ready`: it must answer `{"status":"ok","service":"api"}`. Then sign in.
+3. Open `https://<project>.vercel.app/api/v1/health/ready`: it must answer `{"status":"ok","service":"api"}` (`MIGRATIONS_PENDING` means step 1 is not done). Then sign in.
 4. Add the client's domain under Settings → Domains; Vercel issues the certificate.
 
 **Not yet tried on Vercel itself.** The entry file (`apps/api/src/vercel.ts`) is tested, and its bundle was run as a function on a developer's machine, but the first deploy to Vercel may still need a small change: the keys of `vercel.json` services (`runtime`, `entrypoint`, `buildCommand`) follow Vercel's import screen and documentation, and whether Vercel hands the API the full path `/api/v1/...` or strips `/api` is handled either way in the entry file. If the first deploy fails, send the build log to the development team.

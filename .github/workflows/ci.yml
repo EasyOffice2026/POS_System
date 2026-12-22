@@ -83,8 +83,16 @@ jobs:
           docker build -f apps/api/Dockerfile -t pos-api .
           docker build -f apps/web/Dockerfile -t pos-web .
 
+      - name: The check before a release finds the migrations missing
+        run: |
+          status=0
+          docker run --rm --network host -e DATABASE_URL pos-api-tools npm run db:check || status=$?
+          test "$status" -eq 1
+
       - name: Apply the migrations
-        run: docker run --rm --network host -e DATABASE_URL pos-api-tools
+        run: |
+          docker run --rm --network host -e DATABASE_URL pos-api-tools
+          docker run --rm --network host -e DATABASE_URL pos-api-tools npm run db:check
 
       - name: Start the API and the web app
         run: |

@@ -5,7 +5,7 @@ import { createMailer, type Mailer } from './lib/mailer';
 import { createMemoryMenuCache, type MenuCache } from './lib/menu-cache';
 import { createSupabaseStorage, type Storage } from './lib/storage';
 import { createPasswordHasher, hashProfiles, type PasswordHasher } from './lib/password';
-import type { PrismaClient } from './lib/prisma';
+import { poolOptions, type PrismaClient } from './lib/prisma';
 import { createTokenService } from './lib/tokens';
 import { authenticate, withTenant } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
@@ -63,6 +63,8 @@ export interface AppDeps {
   mailer?: Mailer;
   // Tests pass their own storage to see what would be kept.
   storage?: Storage;
+  // Tests pass the migrations the readiness check expects; otherwise those of this build.
+  migrations?: readonly string[];
 }
 
 export function createApp({
@@ -74,6 +76,7 @@ export function createApp({
   log,
   mailer,
   storage,
+  migrations,
 }: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
@@ -129,7 +132,10 @@ export function createApp({
   const printingService = createPrintingService({ prisma, now: now ?? (() => new Date()) });
 
   const v1 = express.Router();
-  v1.use('/health', createHealthRouter({ prisma }));
+  v1.use(
+    '/health',
+    createHealthRouter({ prisma, schema: poolOptions(config.databaseUrl).schema, migrations }),
+  );
   v1.use(
     '/auth',
     createAuthRouter({ service: authService, authenticate: authenticate(tokens), config }),
