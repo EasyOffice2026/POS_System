@@ -168,6 +168,9 @@ export function createPrintingService({ prisma, now }: PrintingDeps) {
           orderNumber: input.orderNumber ?? null,
           image,
           createdById: ctx.auth.sub,
+          // The same clock as claimedAt and finishedAt, which also decides when a finished job
+          // is thrown away (a week after it was made).
+          createdAt: now(),
         },
       });
       return toJob(row, printer.name);
