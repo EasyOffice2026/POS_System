@@ -88,10 +88,13 @@ export function createOnlineOrders({
     const email = `website+${brandId}@orders.pos`;
     const role = await prisma.role.findUnique({ where: { key: ROLE } });
     if (!role) throw new Error(`The ${ROLE} role is missing`);
+    // Two first orders of a brand at once both find no one: the upsert makes the person once.
     const user =
       (await prisma.user.findUnique({ where: { email } })) ??
-      (await prisma.user.create({
-        data: { email, name: 'Website orders', brandId, roleId: role.id, passwordHash: null },
+      (await prisma.user.upsert({
+        where: { email },
+        update: {},
+        create: { email, name: 'Website orders', brandId, roleId: role.id, passwordHash: null },
       }));
     const permissions = systemRoles.find((r) => r.key === ROLE)?.permissions ?? [];
     const auth: AccessTokenClaims = {
@@ -194,14 +197,9 @@ export function createOnlineOrders({
           : {}),
       });
       if (order.status !== 'open') return { order: await result(ctx, order.id), created: false };
-      if (input.type === 'delivery' && input.deliveryCharge && Number(input.deliveryCharge) > 0) {
-        await prisma.order.update({
-          where: { id: order.id },
-          data: {
-            deliveryCharge: input.deliveryCharge,
-            total: { increment: input.deliveryCharge },
-          },
-        });
+      // Sent again, the order is still open until it is paid at the door: the charge goes on once.
+      if (input.type === 'delivery' && input.deliveryCharge) {
+        await orders.setDeliveryCharge(ctx, order.id, input.deliveryCharge);
       }
 
       for (const [index, line] of input.lines.entries()) {

@@ -399,6 +399,8 @@ export function createOrdersService({
         discountAmount: fromMils(discount),
         pointsRedeemed,
         pointsDiscount: fromMils(points),
+        // Written with the total it is part of, so the totals check holds after one update.
+        deliveryCharge: order.deliveryCharge,
         total: fromMils(total),
         // The bill printed before is out of date (docs/specs/023-floor-plan.md, rule 6).
         ...(fromMils(total) === order.total.toFixed(3) ? {} : { billPrintedAt: null }),
@@ -697,6 +699,22 @@ export function createOrdersService({
         assertPending(await lineOf(tx, orderId, lineId));
         await tx.orderLine.delete({ where: { id: lineId } });
         return settle(tx, order);
+      });
+    },
+
+    // The delivery fee of a website order, paid on top of the food. Only an open delivery order
+    // without a charge takes one, so the same order sent again never adds it twice; the totals
+    // are worked out again under the order's lock, like any other change.
+    async setDeliveryCharge(ctx: ActorContext, orderId: string, amount: string): Promise<Order> {
+      return ctx.db.$transaction(async (tx) => {
+        const order = await lockOpen(tx, orderId);
+        if (order.type !== 'delivery' || mils(order.deliveryCharge) > 0 || toMils(amount) <= 0) {
+          return describe(tx, order);
+        }
+        return settle(tx, {
+          ...order,
+          deliveryCharge: new Prisma.Decimal(fromMils(toMils(amount))),
+        });
       });
     },
 

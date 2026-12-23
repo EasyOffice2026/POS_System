@@ -130,11 +130,104 @@ describe('website orders', () => {
       .set(auth());
     expect(days.status).toBe(200);
     const mall = (
-      days.body as { days: { branchId: string; deliveryCharges: { method: string; amount: string }[] }[] }
+      days.body as {
+        days: { branchId: string; deliveryCharges: { method: string; amount: string }[] }[];
+      }
     ).days.find((d) => d.branchId === world.mall.id);
     expect(mall?.deliveryCharges).toEqual([
       { method: 'website', name: expect.any(Object) as object, amount: '0.500' },
     ]);
+  });
+
+  it('gives the same answer when an unpaid delivery order is sent again, with one delivery charge', async () => {
+    await prisma.branch.update({
+      where: { id: world.mall.id },
+      data: { config: { orderTypes: { dine_in: true, takeaway: true, delivery: true } } },
+    });
+    // Paid at the door: the order stays open in the POS, so the retry finds it still open.
+    const body = order({ type: 'delivery', address: 'Jahra, Block 4', deliveryCharge: '0.500' });
+    const first = await place(body);
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({ id: body.id, paid: false, total: '30.500' });
+
+    const again = await place(body);
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual(first.body);
+    const third = await place(body);
+    expect(third.body).toEqual(first.body);
+
+    const rows = await prisma.order.findMany({
+      where: { branchId: world.mall.id },
+      include: { lines: true },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.deliveryCharge.toFixed(3)).toBe('0.500');
+    expect(rows[0]?.subtotal.toFixed(3)).toBe('30.000');
+    expect(rows[0]?.total.toFixed(3)).toBe('30.500');
+    expect(rows[0]?.lines).toHaveLength(2);
+    const tickets = await prisma.kitchenTicket.count({ where: { orderId: body.id } });
+
+    // Paid at the door afterwards: the charge is paid once.
+    const settled = await request(app)
+      .post(`/api/v1/accounting/online/orders/${body.id}/settle`)
+      .set(auth())
+      .send({ method: 'website' });
+    expect(settled.status).toBe(200);
+    expect(settled.body).toMatchObject({ paid: true, total: '30.500' });
+    const payments = await prisma.payment.findMany({ where: { orderId: body.id } });
+    expect(payments.map((p) => p.amount.toFixed(3))).toEqual(['30.500']);
+
+    // Sent again once paid: still the same order, nothing more sent to the kitchen.
+    const late = await place(body);
+    expect(late.status).toBe(200);
+    expect(late.body).toMatchObject({ id: body.id, paid: true, total: '30.500' });
+    expect(await prisma.kitchenTicket.count({ where: { orderId: body.id } })).toBe(tickets);
+  });
+
+  it('finishes a delivery order that stopped half way, adding the charge once', async () => {
+    await prisma.branch.update({
+      where: { id: world.mall.id },
+      data: { config: { orderTypes: { dine_in: true, takeaway: true, delivery: true } } },
+    });
+    const body = order({ type: 'delivery', address: 'Jahra, Block 4', deliveryCharge: '0.500' });
+    // The first try made the order and one line, then the connection dropped.
+    const first = await place({ ...body, lines: body.lines.slice(0, 1) });
+    expect(first.body.total).toBe('10.500');
+    // ...before its delivery charge was written.
+    await prisma.order.update({
+      where: { id: body.id },
+      data: { deliveryCharge: 0, total: '10.000' },
+    });
+
+    const again = await place(body);
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ id: body.id, paid: false, total: '30.500' });
+    const row = await prisma.order.findUniqueOrThrow({
+      where: { id: body.id },
+      include: { lines: true },
+    });
+    expect(row.deliveryCharge.toFixed(3)).toBe('0.500');
+    expect(row.lines).toHaveLength(2);
+  });
+
+  it('makes one order when the website sends the same order twice at once', async (context) => {
+    const [server] = await prisma.$queryRaw<{ version: string }[]>`SELECT version()`;
+    // The local WebAssembly database mixes up requests sent in parallel; CI runs real PostgreSQL.
+    if (server?.version.toLowerCase().includes('wasm')) context.skip();
+    await prisma.branch.update({
+      where: { id: world.mall.id },
+      data: { config: { orderTypes: { dine_in: true, takeaway: true, delivery: true } } },
+    });
+    const body = order({ type: 'delivery', address: 'Jahra, Block 4', deliveryCharge: '0.500' });
+    const answers = await Promise.all([place(body), place(body)]);
+    expect(answers.map((a) => a.status).sort()).toEqual([200, 201]);
+    expect(answers.every((a) => a.body.id === body.id && a.body.total === '30.500')).toBe(true);
+    const row = await prisma.order.findUniqueOrThrow({
+      where: { id: body.id },
+      include: { lines: true },
+    });
+    expect(row.total.toFixed(3)).toBe('30.500');
+    expect(row.lines).toHaveLength(2);
   });
 
   it('sends an unpaid order to the kitchen and leaves it open for the counter', async () => {
