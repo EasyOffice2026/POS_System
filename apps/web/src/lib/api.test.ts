@@ -19,6 +19,18 @@ describe('request', () => {
     expect(api.calls[0]?.authorization).toBe('Bearer token-a');
   });
 
+  it('accepts an empty 204 answer, with the token, for a route that answers nothing', async () => {
+    sessionStore.set(sessionFor(groupAdmin, 'token-a'));
+    const api = mockApi({
+      'DELETE /api/v1/integration-keys/k1': () => new Response(null, { status: 204 }),
+    });
+
+    await expect(
+      request('/integration-keys/k1', { method: 'DELETE', schema: z.undefined() }),
+    ).resolves.toBeUndefined();
+    expect(api.calls[0]?.authorization).toBe('Bearer token-a');
+  });
+
   it('turns an error answer into an ApiError with its code, status and details', async () => {
     sessionStore.set(sessionFor(groupAdmin));
     mockApi({ 'GET /api/v1/brands': () => errorResponse(403, 'FORBIDDEN', { why: 'test' }) });

@@ -12,6 +12,7 @@ import {
   Menu,
   MonitorSmartphone,
   Package,
+  PlugZap,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -166,6 +167,12 @@ export function AdminLayout() {
           label: t('nav.settings'),
           icon: <Settings aria-hidden="true" />,
           permission: 'settings:write',
+        },
+        {
+          to: '/admin/integration-keys',
+          label: t('nav.integrationKeys'),
+          icon: <PlugZap aria-hidden="true" />,
+          permission: 'brands:write',
         },
         {
           to: '/admin/audit',

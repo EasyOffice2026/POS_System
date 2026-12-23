@@ -1,4 +1,10 @@
-import { businessDateOn, parseBranchConfig, parseBrandSettings, searchTextOf } from '@pos/shared';
+import {
+  businessDateOn,
+  INTEGRATION_KEY_PREFIX,
+  parseBranchConfig,
+  parseBrandSettings,
+  searchTextOf,
+} from '@pos/shared';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client';
 import { errors } from '../../lib/http-errors';
@@ -29,7 +35,7 @@ const nameOf = (value: unknown): { en: string; ar: string } => {
   return { en, ar };
 };
 
-export const KEY_PREFIX = 'posk_';
+export const KEY_PREFIX = INTEGRATION_KEY_PREFIX;
 // Days a range may cover, so one call stays small.
 export const MAX_RANGE_DAYS = 31;
 

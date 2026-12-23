@@ -14,6 +14,10 @@ const ChangePasswordPage = lazyPage(
 );
 const DashboardPage = lazyPage(() => import('../features/admin/DashboardPage'), 'DashboardPage');
 const AuditLogPage = lazyPage(() => import('../features/audit/AuditLogPage'), 'AuditLogPage');
+const IntegrationKeysPage = lazyPage(
+  () => import('../features/integration-keys/IntegrationKeysPage'),
+  'IntegrationKeysPage',
+);
 const BranchesPage = lazyPage(() => import('../features/branches/BranchesPage'), 'BranchesPage');
 const KdsPage = lazyPage(() => import('../features/kitchen/KdsPage'), 'KdsPage');
 const BranchFormPage = lazyPage(
@@ -297,6 +301,15 @@ export const routes: RouteObject[] = [
             element: (
               <RequirePermission permission="settings:write">
                 <SettingsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            // Only the group administrator writes brands, and only the group makes these keys.
+            path: 'integration-keys',
+            element: (
+              <RequirePermission permission="brands:write">
+                <IntegrationKeysPage />
               </RequirePermission>
             ),
           },

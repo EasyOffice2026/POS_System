@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type Order, orderSchema } from '@pos/shared';
+import { integrationKeyListSchema, type Order, orderSchema } from '@pos/shared';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -105,6 +105,32 @@ describe('integration keys', () => {
     expect((await withKey(key).get('/api/v1/accounting/structure')).status).toBe(200);
     expect((await admin.delete(`${KEYS}/${list[0]?.id}`)).status).toBe(204);
     expect((await withKey(key).get('/api/v1/accounting/structure')).status).toBe(401);
+  });
+
+  it('are listed with when they were made, last used and revoked, never with the key', async () => {
+    const key = await newKey();
+    const admin = await asAdmin();
+    const before = integrationKeyListSchema.parse((await admin.get(KEYS)).body);
+    expect(before).toEqual([
+      {
+        id: expect.any(String) as string,
+        name: 'nexera-erp',
+        createdAt: expect.any(String) as string,
+        lastUsedAt: null,
+        revokedAt: null,
+      },
+    ]);
+
+    await withKey(key).get('/api/v1/accounting/structure');
+    const used = integrationKeyListSchema.parse((await admin.get(KEYS)).body);
+    expect(used[0]?.lastUsedAt).not.toBeNull();
+
+    expect((await admin.delete(`${KEYS}/${before[0]?.id}`)).status).toBe(204);
+    // Revoking it again changes nothing.
+    expect((await admin.delete(`${KEYS}/${before[0]?.id}`)).status).toBe(204);
+    const revoked = integrationKeyListSchema.parse((await admin.get(KEYS)).body);
+    expect(revoked[0]?.revokedAt).not.toBeNull();
+    expect(JSON.stringify(revoked)).not.toContain(key);
   });
 
   it('are needed to read the accounting figures', async () => {

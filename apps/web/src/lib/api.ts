@@ -118,6 +118,8 @@ export async function request<Schema extends z.ZodType>(
   }
 
   if (!res.ok) throw await readError(res);
+  // A route that answers 204 has no body: its schema says what it holds (z.undefined()).
+  if (res.status === 204) return schema.parse(undefined);
   return schema.parse(await res.json());
 }
 

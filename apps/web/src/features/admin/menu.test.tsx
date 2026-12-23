@@ -49,6 +49,7 @@ describe('the main menu shows each person only what they may open', () => {
       'Brands',
       'Branches',
       'Settings',
+      'Integration keys',
       'Audit log',
     ]);
   });

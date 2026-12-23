@@ -8,6 +8,7 @@ export * from './credentials';
 export * from './customers';
 export * from './errors';
 export * from './health';
+export * from './integration-keys';
 export * from './inventory';
 export * from './kitchen';
 export * from './localized';

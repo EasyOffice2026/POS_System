@@ -1,3 +1,4 @@
+import { createIntegrationKeyRequestSchema } from '@pos/shared';
 import { type OnlineOrders, onlineOrderSchema, onlineSettleSchema } from './online-orders';
 import { type Request, type RequestHandler, Router } from 'express';
 import { z } from 'zod';
@@ -51,8 +52,6 @@ const revalueBody = z.strictObject({
     .max(500),
   note: z.string().max(500).optional(),
 });
-const createKeyBody = z.strictObject({ name: z.string().trim().min(1).max(100) });
-
 // The routes the ERP uses with its integration key (docs/specs/029-erp-link.md). It reads the
 // figures, and posts the stock it bought and transferred, since purchases are entered there.
 export function createAccountingRouter({
@@ -163,7 +162,7 @@ export function createIntegrationKeysRouter({ service }: { service: AccountingSe
     res.json(await service.listKeys());
   });
   router.post('/', async (req, res) => {
-    const { name } = parseWith(createKeyBody, req.body);
+    const { name } = parseWith(createIntegrationKeyRequestSchema, req.body);
     res.status(201).json(await service.createKey(name, userOf(req)));
   });
   router.delete('/:id', async (req, res) => {

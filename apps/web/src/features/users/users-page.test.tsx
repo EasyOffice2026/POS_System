@@ -325,6 +325,7 @@ describe('the main menu', () => {
       'Brands',
       'Branches',
       'Settings',
+      'Integration keys',
       'Audit log',
     ]);
     expect(menu.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');

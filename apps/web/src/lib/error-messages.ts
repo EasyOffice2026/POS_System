@@ -169,6 +169,7 @@ const messageKeys = {
   DELIVERY_NAME_TOO_LONG: 'validation.DELIVERY_NAME_TOO_LONG',
   ORDER_TYPES_NONE: 'validation.ORDER_TYPES_NONE',
   ORDER_TYPES_INVALID: 'validation.ORDER_TYPES_INVALID',
+  KEY_NAME_REQUIRED: 'validation.KEY_NAME_REQUIRED',
   saveError: 'common.saveError',
   network: 'auth.errors.network',
 } as const;
