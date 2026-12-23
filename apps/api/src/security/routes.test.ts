@@ -51,6 +51,11 @@ const BRIDGE_ONLY = new Set([
   'POST /api/v1/accounting/ingredients',
   'POST /api/v1/accounting/production',
   'POST /api/v1/accounting/revalue',
+  // Website orders, sent in by the website with its integration key.
+  'GET /api/v1/accounting/online/menu',
+  'POST /api/v1/accounting/online/orders',
+  'POST /api/v1/accounting/online/orders/:id/settle',
+  'GET /api/v1/accounting/online/orders/:id',
 ]);
 
 // The routes for anybody signed in, whatever their permissions, and why.
