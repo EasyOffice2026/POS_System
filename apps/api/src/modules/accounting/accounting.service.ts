@@ -345,7 +345,13 @@ export function createAccountingService({ prisma, now }: AccountingDeps) {
         const entry = dayFor(row.branchId, day(row.businessDate));
         const main = [...row.payments].sort((a, b) => b.amount.comparedTo(a.amount))[0];
         if (entry && main)
-          addMethod(entry.deliveryCharges, main.method, main.methodName, row.deliveryCharge, zero());
+          addMethod(
+            entry.deliveryCharges,
+            main.method,
+            main.methodName,
+            row.deliveryCharge,
+            zero(),
+          );
       }
 
       const refunds = await prisma.refund.findMany({

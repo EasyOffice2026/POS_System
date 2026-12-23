@@ -221,5 +221,12 @@ export function totalsOf(order: OrderRow, lines: LineRow[], promotionDiscount = 
   const points = Math.min(pointsRedeemed * pointValue, left);
   // The delivery charge is paid on top and is never discounted.
   const delivery = mils(order.deliveryCharge);
-  return { subtotal, promotions, discount, pointsRedeemed, points, total: left - points + delivery };
+  return {
+    subtotal,
+    promotions,
+    discount,
+    pointsRedeemed,
+    points,
+    total: left - points + delivery,
+  };
 }
