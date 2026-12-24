@@ -180,37 +180,44 @@ export function createOnlineOrders({
     async place(input: OnlineOrderInput): Promise<{ order: OnlineOrderResult; created: boolean }> {
       const ctx = await actor(await brandOf(input.branchId));
       const note = [`Website #${input.reference}`, input.note].filter(Boolean).join(' — ');
-      const { order, created } = await orders.create(ctx, {
-        id: input.id,
-        branchId: input.branchId,
-        type: input.type,
-        note,
-        ...(input.type === 'delivery'
-          ? {
-              delivery: {
-                name: input.customer.name ?? null,
-                phone: input.customer.phone,
-                address: input.address ?? '',
-                note: null,
-              },
-            }
-          : {}),
-      });
+      const lines = input.lines.map((line, index) => ({
+        id: stableId(input.id, 'line', String(index)),
+        kind: 'item' as const,
+        itemId: line.itemId,
+        quantity: line.quantity,
+        modifierIds: line.modifierIds,
+        ...(line.note ? { note: line.note } : {}),
+      }));
+      // Made whole in one go: a dish not on sale refuses the order and leaves nothing behind.
+      const { order, created } = await orders.createWhole(
+        ctx,
+        {
+          id: input.id,
+          branchId: input.branchId,
+          type: input.type,
+          note,
+          ...(input.type === 'delivery'
+            ? {
+                delivery: {
+                  name: input.customer.name ?? null,
+                  phone: input.customer.phone,
+                  address: input.address ?? '',
+                  note: null,
+                },
+              }
+            : {}),
+        },
+        lines,
+        input.deliveryCharge,
+      );
       if (order.status !== 'open') return { order: await result(ctx, order.id), created: false };
-      // Sent again, the order is still open until it is paid at the door: the charge goes on once.
-      if (input.type === 'delivery' && input.deliveryCharge) {
-        await orders.setDeliveryCharge(ctx, order.id, input.deliveryCharge);
-      }
-
-      for (const [index, line] of input.lines.entries()) {
-        await orders.addLine(ctx, order.id, {
-          id: stableId(order.id, 'line', String(index)),
-          kind: 'item',
-          itemId: line.itemId,
-          quantity: line.quantity,
-          modifierIds: line.modifierIds,
-          ...(line.note ? { note: line.note } : {}),
-        });
+      if (!created) {
+        // Sent again, the order is still open until it is paid at the door, or an older order
+        // stopped half way: what is missing goes on, and the charge and each line only once.
+        if (input.type === 'delivery' && input.deliveryCharge) {
+          await orders.setDeliveryCharge(ctx, order.id, input.deliveryCharge);
+        }
+        for (const line of lines) await orders.addLine(ctx, order.id, line);
       }
       try {
         await orders.setCustomer(

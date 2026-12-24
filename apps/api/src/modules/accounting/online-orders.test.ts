@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { closedWeek } from '@pos/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
@@ -250,6 +251,34 @@ describe('website orders', () => {
     expect((settled.body as OnlineOrderResult).paid).toBe(true);
     const payments = await prisma.payment.findMany({ where: { orderId: body.id } });
     expect(payments.map((p) => [p.method, p.amount.toFixed(3)])).toEqual([['cash', '30.000']]);
+  });
+
+  it('refuses an order with a dish not on sale at this hour, and leaves nothing behind', async () => {
+    // The Margherita is sold on no day at the mall, like a breakfast dish in the evening.
+    const manager = as(app, await signIn(app, 'pizza@x.io'));
+    const off = await manager.put(
+      `/api/v1/menu/items/${world.items.margherita.id}/branch-override`,
+      {
+        branchId: world.mall.id,
+        schedule: closedWeek(),
+      },
+    );
+    expect(off.status).toBe(200);
+    const body = order();
+
+    const res = await place(body);
+
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toContain('ITEM_NOT_AVAILABLE_NOW');
+    expect(await prisma.order.count()).toBe(0);
+    expect(await prisma.orderLine.count()).toBe(0);
+    // The refused order took no number: the next one is still the first of the day.
+    expect(await prisma.orderCounter.count()).toBe(0);
+
+    // Without the dish the same order goes in, as the first order of the day.
+    const fixed = await place({ ...body, lines: body.lines.slice(0, 1) });
+    expect(fixed.status).toBe(201);
+    expect(fixed.body).toMatchObject({ id: body.id, number: 1, total: '10.000' });
   });
 
   it('refuses a way to pay the brand does not take', async () => {

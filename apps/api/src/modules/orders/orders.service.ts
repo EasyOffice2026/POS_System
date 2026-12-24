@@ -573,6 +573,95 @@ export function createOrdersService({
       }
     },
 
+    // Opens an order with all its lines at once, for an order sent in whole (a website order).
+    // Every line is priced first, so a dish that is not on sale refuses the order before anything
+    // is written; then the order, its lines and its delivery charge are made in one transaction.
+    // Sending the same id again gives back the order that is already there, like create.
+    async createWhole(
+      ctx: ActorContext,
+      input: Omit<CreateOrderRequest, 'id' | 'tableId'> & { id: string },
+      lines: (AddOrderLineRequest & { id: string })[],
+      deliveryCharge?: string,
+    ): Promise<{ order: Order; created: boolean }> {
+      const { auth, db } = ctx;
+      const existing = await existingOrder(db, input.id, input.branchId);
+      if (existing) return { order: await describe(db, existing), created: false };
+
+      const branch = await openBranch(db, input.branchId);
+      assertOffered(branch, input.type);
+      if (lines.length > MAX_ORDER_LINES) {
+        throw errors.conflict('ORDER_FULL', `An order holds at most ${MAX_ORDER_LINES} lines`);
+      }
+      const at = now();
+      const menu = await loadMenu(ctx, branch.id);
+      const priced = lines.map((line) => priceLine(menu, line, at));
+
+      const businessDate = businessDateOn(
+        at,
+        branch.timezone,
+        parseBranchConfig(branch.config).dayEndsAt,
+      );
+      const number = await nextNumber(db, branch, businessDate);
+      const charge =
+        input.type === 'delivery' && deliveryCharge && toMils(deliveryCharge) > 0
+          ? new Prisma.Decimal(fromMils(toMils(deliveryCharge)))
+          : null;
+
+      try {
+        const order = await db.$transaction(async (tx) => {
+          const row = await tx.order.create({
+            data: {
+              id: input.id,
+              brandId: branch.brandId,
+              branchId: branch.id,
+              businessDate: dbDate(businessDate),
+              number,
+              type: input.type,
+              note: input.note ?? null,
+              ...(input.type === 'delivery' && input.delivery ? { delivery: input.delivery } : {}),
+              openedById: auth.sub,
+            },
+          });
+          for (const [position, line] of lines.entries()) {
+            const price = priced[position];
+            if (!price) continue;
+            await tx.orderLine.create({
+              data: {
+                id: line.id,
+                orderId: row.id,
+                brandId: row.brandId,
+                branchId: row.branchId,
+                kind: price.kind,
+                itemId: price.itemId,
+                comboId: price.comboId,
+                name: price.name,
+                unitPrice: fromMils(price.unitMils),
+                quantity: line.quantity,
+                lineTotal: fromMils(price.unitMils * line.quantity),
+                details: {
+                  modifiers: price.modifiers,
+                  choices: price.choices,
+                } as unknown as Prisma.InputJsonObject,
+                note: line.note ?? null,
+                position,
+              },
+            });
+          }
+          return settle(tx, charge ? { ...row, deliveryCharge: charge } : row);
+        });
+        return { order, created: true };
+      } catch (error) {
+        // The same order sent twice at the same moment: the first one made it.
+        if (isUniqueViolation(error)) {
+          const made = await existingOrder(db, input.id, input.branchId);
+          if (made) return { order: await describe(db, made), created: false };
+          // The id belongs to an order this person cannot see.
+          throw errors.conflict('ORDER_ID_TAKEN', 'This order id is already used');
+        }
+        throw error;
+      }
+    },
+
     async update(ctx: ActorContext, id: string, input: UpdateOrderRequest): Promise<Order> {
       return ctx.db.$transaction(async (tx) => {
         const current = await lockOpen(tx, id);

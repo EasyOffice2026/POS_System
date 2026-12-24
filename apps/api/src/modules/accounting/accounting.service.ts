@@ -7,8 +7,10 @@ import {
 } from '@pos/shared';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client';
+import { writeAudit } from '../../lib/audit';
 import { errors } from '../../lib/http-errors';
 import type { PrismaClient } from '../../lib/prisma';
+import type { RequestMeta } from '../../lib/request-meta';
 
 // What the ERP reads to post the journals of the restaurants (docs/specs/029-erp-link.md).
 // The ERP is not a person: it signs in with an integration key and sees every brand, read only.
@@ -199,21 +201,41 @@ export function createAccountingService({ prisma, now }: AccountingDeps) {
       }));
     },
 
-    // The key is shown once; only its hash is kept.
-    async createKey(name: string, userId: string) {
+    // The key is shown once; only its hash is kept, and the audit log has its name, never the key.
+    async createKey(name: string, userId: string, meta: RequestMeta) {
       const key = `${KEY_PREFIX}${randomBytes(32).toString('base64url')}`;
       const row = await prisma.integrationKey.create({
         data: { name, keyHash: hashIntegrationKey(key), createdById: userId },
       });
+      await writeAudit(prisma, {
+        action: 'integration.key.created',
+        userId,
+        entityType: 'integration_key',
+        entityId: row.id,
+        metadata: { name: row.name },
+        ...meta,
+      });
       return { id: row.id, name: row.name, key };
     },
 
-    async revokeKey(id: string) {
+    // Revoking a key twice changes nothing the second time, and is logged once.
+    async revokeKey(id: string, userId: string, meta: RequestMeta) {
       const row = await prisma.integrationKey.findUnique({ where: { id } });
       if (!row) throw errors.notFound('Integration key');
-      if (!row.revokedAt) {
-        await prisma.integrationKey.update({ where: { id }, data: { revokedAt: now() } });
-      }
+      if (row.revokedAt) return;
+      const { count } = await prisma.integrationKey.updateMany({
+        where: { id, revokedAt: null },
+        data: { revokedAt: now() },
+      });
+      if (count === 0) return;
+      await writeAudit(prisma, {
+        action: 'integration.key.revoked',
+        userId,
+        entityType: 'integration_key',
+        entityId: id,
+        metadata: { name: row.name },
+        ...meta,
+      });
     },
 
     // The brands and branches, and the ways of payment of each brand, for the ERP to map.

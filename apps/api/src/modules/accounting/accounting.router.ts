@@ -4,6 +4,7 @@ import { type Request, type RequestHandler, Router } from 'express';
 import { z } from 'zod';
 import { requirePermission } from '../../middleware/authorize';
 import { errors } from '../../lib/http-errors';
+import { requestMeta } from '../../lib/request-meta';
 import { parseWith } from '../../lib/validate';
 import type { AccountingService } from './accounting.service';
 
@@ -163,11 +164,11 @@ export function createIntegrationKeysRouter({ service }: { service: AccountingSe
   });
   router.post('/', async (req, res) => {
     const { name } = parseWith(createIntegrationKeyRequestSchema, req.body);
-    res.status(201).json(await service.createKey(name, userOf(req)));
+    res.status(201).json(await service.createKey(name, userOf(req), requestMeta(req)));
   });
   router.delete('/:id', async (req, res) => {
     const { id } = parseWith(idParams, req.params);
-    await service.revokeKey(id);
+    await service.revokeKey(id, userOf(req), requestMeta(req));
     res.status(204).end();
   });
   return router;

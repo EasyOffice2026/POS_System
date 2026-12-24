@@ -10,6 +10,7 @@ import { createMenuWorld, type MenuWorld } from '../../../test/menu-world';
 import { as, signIn } from '../../../test/users-world';
 import { createPasswordHasher, hashProfiles } from '../../lib/password';
 import { syncSystemRoles } from '../../lib/roles';
+import { hashIntegrationKey } from './accounting.service';
 
 // The link with the ERP: integration keys, the accounting figures, and single sign-on.
 // See docs/specs/029-erp-link.md.
@@ -131,6 +132,36 @@ describe('integration keys', () => {
     const revoked = integrationKeyListSchema.parse((await admin.get(KEYS)).body);
     expect(revoked[0]?.revokedAt).not.toBeNull();
     expect(JSON.stringify(revoked)).not.toContain(key);
+  });
+
+  it('are written to the audit log when made and revoked, with the name and never the key', async () => {
+    const admin = await asAdmin();
+    const made = await admin.post(KEYS, { name: 'Website' }).set('User-Agent', 'audit-check');
+    expect(made.status).toBe(201);
+    const { id, key } = made.body as { id: string; key: string };
+    expect((await admin.delete(`${KEYS}/${id}`)).status).toBe(204);
+    // Revoked again, nothing changes and nothing more is logged.
+    expect((await admin.delete(`${KEYS}/${id}`)).status).toBe(204);
+
+    const adminUser = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@x.io' } });
+    const rows = await prisma.auditLog.findMany({
+      where: { entityType: 'integration_key' },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows.map((row) => [row.action, row.entityId, row.userId, row.brandId])).toEqual([
+      ['integration.key.created', id, adminUser.id, null],
+      ['integration.key.revoked', id, adminUser.id, null],
+    ]);
+    expect(rows.map((row) => row.metadata)).toEqual([{ name: 'Website' }, { name: 'Website' }]);
+    expect(rows[0]?.userAgent).toBe('audit-check');
+    expect(JSON.stringify(rows)).not.toContain(key);
+    expect(JSON.stringify(rows)).not.toContain(hashIntegrationKey(key));
+
+    // The group admin finds them on the audit page.
+    const audit = await admin.get('/api/v1/audit-logs?action=integration.key.revoked');
+    expect(
+      (audit.body as { data: { entityId: string }[] }).data.map((row) => row.entityId),
+    ).toEqual([id]);
   });
 
   it('are needed to read the accounting figures', async () => {

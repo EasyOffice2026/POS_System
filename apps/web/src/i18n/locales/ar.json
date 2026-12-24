@@ -483,7 +483,10 @@
       "customer_updated": "تعديل عميل",
       "customer_points_adjusted": "منح نقاط أو خصمها",
       "branch_tables_updated": "تعديل مخطط الطاولات",
-      "auth_password_changed": "تغيير كلمة المرور"
+      "auth_password_changed": "تغيير كلمة المرور",
+      "branch_print_bridge_key_created": "إنشاء مفتاح جسر الطباعة",
+      "integration_key_created": "إنشاء مفتاح ربط",
+      "integration_key_revoked": "إلغاء مفتاح ربط"
     }
   },
   "integrationKeys": {

@@ -69,6 +69,9 @@ const actionKeys = {
   'customer.created': 'audit.actions.customer_created',
   'customer.updated': 'audit.actions.customer_updated',
   'customer.points_adjusted': 'audit.actions.customer_points_adjusted',
+  'branch.print_bridge_key_created': 'audit.actions.branch_print_bridge_key_created',
+  'integration.key.created': 'audit.actions.integration_key_created',
+  'integration.key.revoked': 'audit.actions.integration_key_revoked',
 } as const satisfies Record<AuditAction, string>;
 
 type ActionKey = (typeof actionKeys)[AuditAction];

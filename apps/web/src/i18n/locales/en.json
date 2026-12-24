@@ -479,7 +479,10 @@
       "customer_updated": "Customer changed",
       "customer_points_adjusted": "Points given or taken",
       "branch_tables_updated": "Floor plan changed",
-      "auth_password_changed": "Password changed"
+      "auth_password_changed": "Password changed",
+      "branch_print_bridge_key_created": "Print bridge key made",
+      "integration_key_created": "Integration key made",
+      "integration_key_revoked": "Integration key revoked"
     }
   },
   "integrationKeys": {

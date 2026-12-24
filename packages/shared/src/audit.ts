@@ -63,6 +63,9 @@ export const auditActions = [
   'customer.created',
   'customer.updated',
   'customer.points_adjusted',
+  'branch.print_bridge_key_created',
+  'integration.key.created',
+  'integration.key.revoked',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];
