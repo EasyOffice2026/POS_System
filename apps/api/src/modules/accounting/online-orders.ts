@@ -188,7 +188,8 @@ export function createOnlineOrders({
         modifierIds: line.modifierIds,
         ...(line.note ? { note: line.note } : {}),
       }));
-      // Made whole in one go: a dish not on sale refuses the order and leaves nothing behind.
+      // Made whole in one go: a dish not on sale, or a way to pay the brand does not take,
+      // refuses the order and leaves nothing behind.
       const { order, created } = await orders.createWhole(
         ctx,
         {
@@ -208,7 +209,7 @@ export function createOnlineOrders({
             : {}),
         },
         lines,
-        input.deliveryCharge,
+        { deliveryCharge: input.deliveryCharge, payWith: input.payment?.method },
       );
       if (order.status !== 'open') return { order: await result(ctx, order.id), created: false };
       if (!created) {

@@ -574,15 +574,17 @@ export function createOrdersService({
     },
 
     // Opens an order with all its lines at once, for an order sent in whole (a website order).
-    // Every line is priced first, so a dish that is not on sale refuses the order before anything
-    // is written; then the order, its lines and its delivery charge are made in one transaction.
+    // Every line is priced and the way it will be paid is checked first, so a dish that is not on
+    // sale or a way to pay the brand does not take refuses the order before anything is written;
+    // then the order, its lines and its delivery charge are made in one transaction.
     // Sending the same id again gives back the order that is already there, like create.
     async createWhole(
       ctx: ActorContext,
       input: Omit<CreateOrderRequest, 'id' | 'tableId'> & { id: string },
       lines: (AddOrderLineRequest & { id: string })[],
-      deliveryCharge?: string,
+      options: { deliveryCharge?: string | undefined; payWith?: string | undefined } = {},
     ): Promise<{ order: Order; created: boolean }> {
+      const { deliveryCharge, payWith } = options;
       const { auth, db } = ctx;
       const existing = await existingOrder(db, input.id, input.branchId);
       if (existing) return { order: await describe(db, existing), created: false };
@@ -595,6 +597,15 @@ export function createOrdersService({
       const at = now();
       const menu = await loadMenu(ctx, branch.id);
       const priced = lines.map((line) => priceLine(menu, line, at));
+      // The same rule as paying at the till: cash or one of the brand's active ways (spec 009).
+      if (payWith !== undefined && payWith !== CASH) {
+        const methods = activePaymentMethods(await settingsOf(db, branch.brandId));
+        if (!methods.some((method) => method.key === payWith)) {
+          throw errors.validation([
+            { path: 'tenders.0.method', message: 'PAYMENT_METHOD_INVALID' },
+          ]);
+        }
+      }
 
       const businessDate = businessDateOn(
         at,

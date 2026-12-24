@@ -281,8 +281,34 @@ describe('website orders', () => {
     expect(fixed.body).toMatchObject({ id: body.id, number: 1, total: '10.000' });
   });
 
-  it('refuses a way to pay the brand does not take', async () => {
-    const res = await place(order({ payment: { method: 'bitcoin' } }));
-    expect(res.status).toBe(400);
+  it('refuses a way to pay the brand does not take, and leaves nothing behind', async () => {
+    // KNET is set up but switched off; bitcoin is not set up at all.
+    await prisma.brand.update({
+      where: { id: world.pizza.id },
+      data: {
+        settings: {
+          paymentMethods: [
+            { key: 'website', name: { en: 'Website', ar: 'الموقع' }, isActive: true },
+            { key: 'knet', name: { en: 'KNET', ar: 'كي نت' }, isActive: false },
+          ],
+        },
+      },
+    });
+    const body = order();
+
+    for (const method of ['bitcoin', 'knet']) {
+      const res = await place({ ...body, payment: { method } });
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.body)).toContain('PAYMENT_METHOD_INVALID');
+    }
+    expect(await prisma.order.count()).toBe(0);
+    expect(await prisma.orderLine.count()).toBe(0);
+    expect(await prisma.shift.count()).toBe(0);
+    expect(await prisma.orderCounter.count()).toBe(0);
+
+    // With a way to pay the brand takes, the same order goes in, as the first of the day.
+    const fixed = await place({ ...body, payment: { method: 'website' } });
+    expect(fixed.status).toBe(201);
+    expect(fixed.body).toMatchObject({ id: body.id, number: 1, paid: true, total: '30.000' });
   });
 });
