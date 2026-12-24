@@ -24,7 +24,9 @@ export function RefundDialog({ order, onConfirm, onCancel }: RefundDialogProps) 
   // Made once, so the same refund sent again is given once (rule 7).
   const [id] = useState(() => crypto.randomUUID());
   const [amount, setAmount] = useState(fromMils(left));
-  const [method, setMethod] = useState(CASH);
+  // Paid one way (e.g. all Talabat): give it back that way; split payments start on cash.
+  const paidWith = [...new Set(order.payments.map((payment) => payment.method))];
+  const [method, setMethod] = useState(paidWith.length === 1 && paidWith[0] ? paidWith[0] : CASH);
   const [reason, setReason] = useState('');
 
   // Cash, then each way the order was paid with, once.

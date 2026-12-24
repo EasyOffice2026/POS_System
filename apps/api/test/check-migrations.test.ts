@@ -42,6 +42,8 @@ describe('npm run db:check, before a release', () => {
     expect(output).toContain('Missing ');
     expect(output).toContain('  20261008223000_init');
     expect(output).toContain('  20261101090000_print_bridge');
+    // The newest one too, whichever branch brought it.
+    expect(output).toContain(`  ${readMigrationsFolder().at(-1)}`);
   });
 
   it(
