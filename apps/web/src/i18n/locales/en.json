@@ -1,4 +1,9 @@
 {
+  "sso": {
+    "signingIn": "Signing you in…",
+    "failed": "This sign-in link is not valid or has expired. Open the POS again from the ERP, or sign in here.",
+    "toLogin": "Go to sign-in"
+  },
   "image": {
     "upload": "Upload a photo",
     "uploading": "Uploading…",
@@ -417,6 +422,8 @@
       "auth_login_failed": "Failed sign-in",
       "auth_login_locked": "Account locked",
       "auth_login_blocked": "Sign-in blocked (account locked)",
+      "auth_sso_success": "Signed in from the ERP",
+      "auth_sso_failed": "Sign-in from the ERP refused",
       "auth_logout": "Signed out",
       "auth_refresh_reuse_detected": "Session token reused",
       "user_created": "User created",
@@ -1007,7 +1014,8 @@
       "markDone": "Mark done",
       "refund": "Refund",
       "refunds": "Refunded",
-      "refundedAmount": "refunded {{amount}}"
+      "refundedAmount": "refunded {{amount}}",
+      "netTotal": "Net after refunds"
     },
     "openOrders": {
       "button": "Open orders",
@@ -1019,7 +1027,8 @@
         "open": "Open",
         "paid": "Paid"
       },
-      "nonePaid": "No order was paid at this branch yet."
+      "nonePaid": "No order was paid at this branch yet.",
+      "earlier": "from an earlier day"
     },
     "void": {
       "title": "Void {{what}}",
@@ -1157,7 +1166,8 @@
     },
     "shift": {
       "since": "Shift since {{time}}",
-      "close": "Close shift"
+      "close": "Close shift",
+      "stale": "This shift has been open since {{date}}. Close it and open a new shift for today."
     },
     "refund": {
       "title": "Refund order {{number}}",
@@ -1476,7 +1486,10 @@
         "sold": "Sold",
         "transfer_in": "Transfer in",
         "transfer_out": "Transfer out",
-        "count": "Count"
+        "count": "Count",
+        "used_in_production": "Used in production",
+        "produced": "Produced",
+        "revalued": "Invoice price"
       },
       "quantity": "Quantity ({{unit}})",
       "counted": "Counted in stock ({{unit}})",
