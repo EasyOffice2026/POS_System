@@ -7,6 +7,7 @@ import {
   permissionSchema,
   roleKeySchema,
   type SessionResponse,
+  type SsoCheckResponse,
 } from '@pos/shared';
 import { randomUUID } from 'node:crypto';
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from 'jose';
@@ -94,8 +95,43 @@ function toAuthUser(user: UserWithAccess, claims: AccessTokenClaims): AuthUser {
 export function createAuthService({ prisma, hasher, tokens, config, ssoKeys }: AuthDeps) {
   const sso = config.sso;
   const ssoKeySet = ssoKeys ?? (sso ? createRemoteJWKSet(new URL(sso.jwksUrl)) : undefined);
+
   const audit = (event: AuditEvent, meta: RequestMeta) =>
     writeAudit(prisma, { ...event, ip: meta.ip, userAgent: meta.userAgent });
+
+  // A ticket's signature, issuer, audience and age; it is not marked used here.
+  async function readTicket(ticket: string, meta: RequestMeta) {
+    if (!sso || !ssoKeySet) throw errors.notFound('Single sign-on');
+    try {
+      const { payload } = await jwtVerify(ticket, ssoKeySet, {
+        issuer: sso.issuer,
+        audience: sso.audience,
+        algorithms: ['EdDSA'],
+        maxTokenAge: '2m',
+      });
+      if (typeof payload.email !== 'string' || !payload.jti || !payload.exp) {
+        throw new Error('incomplete ticket');
+      }
+      return {
+        email: payload.email.toLowerCase(),
+        jti: payload.jti,
+        expiresAt: new Date(payload.exp * 1000),
+      };
+    } catch {
+      await audit({ action: 'auth.sso.failed', metadata: { reason: 'ticket' } }, meta);
+      throw errors.invalidCredentials();
+    }
+  }
+
+  // The active, unlocked password user a ticket's email names.
+  async function ssoUser(email: string, now: Date, meta: RequestMeta) {
+    const user = await prisma.user.findUnique({ where: { email }, include: withAccess });
+    if (!user?.isActive || !user.passwordHash || (user.lockedUntil && user.lockedUntil > now)) {
+      await audit({ action: 'auth.sso.failed', metadata: { email, reason: 'user' } }, meta);
+      throw errors.invalidCredentials();
+    }
+    return user;
+  }
 
   async function findCandidate(input: LoginRequest, meta: RequestMeta): Promise<Candidate | null> {
     if (input.type === 'password') {
@@ -282,29 +318,21 @@ export function createAuthService({ prisma, hasher, tokens, config, ssoKeys }: A
 
     // Single sign-on from the ERP (docs/specs/029-erp-link.md): a ticket the ERP signed for a
     // person, good for a minute and only once, signs in the POS user with the same email. Only
-    // password users (not PIN staff) can come this way.
-    async sso(ticket: string, meta: RequestMeta): Promise<IssuedSession> {
-      if (!sso || !ssoKeySet) throw errors.notFound('Single sign-on');
-      let email: string;
-      let jti: string;
-      let expiresAt: Date;
-      try {
-        const { payload } = await jwtVerify(ticket, ssoKeySet, {
-          issuer: sso.issuer,
-          audience: sso.audience,
-          algorithms: ['EdDSA'],
-          maxTokenAge: '2m',
-        });
-        if (typeof payload.email !== 'string' || !payload.jti || !payload.exp) {
-          throw new Error('incomplete ticket');
-        }
-        email = payload.email.toLowerCase();
-        jti = payload.jti;
-        expiresAt = new Date(payload.exp * 1000);
-      } catch {
-        await audit({ action: 'auth.sso.failed', metadata: { reason: 'ticket' } }, meta);
+    // password users (not PIN staff) can come this way. The web page first asks ssoCheck whose
+    // account the ticket opens and has the person confirm it, so a link someone else sends
+    // cannot sign a person into another account without them seeing it.
+    async ssoCheck(ticket: string, meta: RequestMeta): Promise<SsoCheckResponse> {
+      const { email, jti } = await readTicket(ticket, meta);
+      if (await prisma.ssoRedemption.findUnique({ where: { jti } })) {
+        await audit({ action: 'auth.sso.failed', metadata: { reason: 'reused' } }, meta);
         throw errors.invalidCredentials();
       }
+      const user = await ssoUser(email, new Date(), meta);
+      return { name: user.name, email };
+    },
+
+    async sso(ticket: string, meta: RequestMeta): Promise<IssuedSession> {
+      const { email, jti, expiresAt } = await readTicket(ticket, meta);
 
       const now = new Date();
       await prisma.ssoRedemption.deleteMany({ where: { expiresAt: { lt: now } } });
@@ -315,11 +343,7 @@ export function createAuthService({ prisma, hasher, tokens, config, ssoKeys }: A
         throw errors.invalidCredentials();
       }
 
-      const user = await prisma.user.findUnique({ where: { email }, include: withAccess });
-      if (!user?.isActive || !user.passwordHash || (user.lockedUntil && user.lockedUntil > now)) {
-        await audit({ action: 'auth.sso.failed', metadata: { email, reason: 'user' } }, meta);
-        throw errors.invalidCredentials();
-      }
+      const user = await ssoUser(email, now, meta);
       await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: now } });
       const issued = await issueRefreshToken(user.id, randomUUID(), null, meta);
       await audit(

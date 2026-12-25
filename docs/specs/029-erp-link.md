@@ -29,5 +29,14 @@ reads the accounting figures of the POS, and signs people into the POS without a
    `<issuer>/api/v1/sso/jwks.json`), for audience `SSO_AUDIENCE`, at most 2 minutes old, with
    `email` and `jti`. It signs in the active password user with that email, like a login (session
    - refresh cookie). A ticket is used once; a wrong, old, reused ticket, or one for nobody
-     known, is 401 and written to the audit log (`auth.sso.failed`). The web app's `/sso#ticket=…`
-     page posts the ticket and opens the back office.
+     known, is 401 and written to the audit log (`auth.sso.failed`).
+   - `POST /api/v1/auth/sso/check {ticket}` makes the same checks but does not use the ticket: it
+     answers `{name, email}` of the account the ticket opens (401 like above, also for a ticket
+     already used).
+   - The web app's `/sso#ticket=…` page takes the ticket out of the address, asks `sso/check`,
+     and shows whose account the link opens with **Continue** and **Cancel**. Only Continue uses
+     the ticket. If someone else is signed in on that browser, the page says so, and Continue signs
+     that account out first; if the same person is signed in, it goes straight to the back office.
+     So a link someone else sends cannot sign a person into another account, or replace their own
+     account, without them seeing it. A ticket is good for 2 minutes, so Continue must be chosen
+     within that time.

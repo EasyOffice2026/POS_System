@@ -193,6 +193,25 @@ describe('single sign-on from the ERP', () => {
     expect((await sso(value)).status).toBe(401);
   });
 
+  it('says whose account a ticket opens without using it up', async () => {
+    const check = (value: string) =>
+      request(app).post('/api/v1/auth/sso/check').send({ ticket: value });
+    const value = await ticket();
+
+    const first = await check(value);
+    expect(first.status).toBe(200);
+    expect(Object.keys(first.body as object).sort()).toEqual(['email', 'name']);
+    expect(first.body).toMatchObject({ email: 'admin@x.io' });
+    expect(first.headers['set-cookie']).toBeUndefined();
+    expect((await check(value)).status).toBe(200);
+
+    expect((await sso(value)).status).toBe(200);
+    expect((await check(value)).status).toBe(401);
+    expect((await check(await ticket({ email: 'nobody@x.io' }))).status).toBe(401);
+    expect((await check(await ticket({ audience: 'https://other.test' }))).status).toBe(401);
+    expect((await check('not-a-ticket')).status).toBe(401);
+  });
+
   it('refuses a ticket for another system, or for nobody it knows', async () => {
     expect((await sso(await ticket({ audience: 'https://other.test' }))).status).toBe(401);
     expect((await sso(await ticket({ email: 'nobody@x.io' }))).status).toBe(401);

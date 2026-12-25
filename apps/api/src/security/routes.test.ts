@@ -30,6 +30,7 @@ const PUBLIC = new Set([
   'POST /api/v1/auth/logout',
   // A single sign-on ticket signed by the ERP (docs/specs/029-erp-link.md).
   'POST /api/v1/auth/sso',
+  'POST /api/v1/auth/sso/check',
 ]);
 
 // The routes of the print bridge (docs/specs/028-print-bridge.md): not for people at all. They

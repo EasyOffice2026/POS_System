@@ -1,6 +1,13 @@
 {
   "sso": {
+    "checking": "Checking the sign-in link…",
     "signingIn": "Signing you in…",
+    "confirmTitle": "Sign in to the POS",
+    "confirmAs": "This link from the ERP signs you in as:",
+    "replaces": "You are signed in here as {{name}}. Continuing signs that account out.",
+    "notYou": "If this is not you, or you did not just open the POS from the ERP, choose Cancel.",
+    "continue": "Continue",
+    "cancel": "Cancel",
     "failed": "This sign-in link is not valid or has expired. Open the POS again from the ERP, or sign in here.",
     "toLogin": "Go to sign-in"
   },

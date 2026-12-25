@@ -57,6 +57,12 @@ export const sessionResponseSchema = z.object({
 
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 
+// Single sign-on from the ERP: whose account a ticket opens, shown for the person to confirm
+// before the ticket is used (docs/specs/029-erp-link.md).
+export const ssoCheckResponseSchema = z.object({ name: z.string(), email: z.string() });
+
+export type SsoCheckResponse = z.infer<typeof ssoCheckResponseSchema>;
+
 // The claims inside the access token. Branch ids are empty for brand and group scope.
 export const accessTokenClaimsSchema = z.object({
   sub: z.uuid(),

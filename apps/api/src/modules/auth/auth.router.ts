@@ -53,6 +53,12 @@ export function createAuthRouter(deps: {
     res.json(result.session);
   });
 
+  // Whose account a sign-in link from the ERP opens; reads only, the ticket stays unused.
+  router.post('/sso/check', limiter, async (req, res) => {
+    const { ticket } = parseWith(ssoRequestSchema, req.body);
+    res.json(await service.ssoCheck(ticket, requestMeta(req)));
+  });
+
   router.post('/sso', limiter, async (req, res) => {
     const { ticket } = parseWith(ssoRequestSchema, req.body);
     const result = await service.sso(ticket, requestMeta(req));
