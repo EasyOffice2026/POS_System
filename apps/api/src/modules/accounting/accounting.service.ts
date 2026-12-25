@@ -594,6 +594,55 @@ export function createAccountingService({ prisma, now }: AccountingDeps) {
       };
     },
 
+    // Every stock movement of the business days, newest first, at the cost it moved at: the
+    // same history the branches see under Inventory, for the ERP's own report.
+    async stockMovements(range: DateRange) {
+      checkRange(range);
+      const branchOf = await branches();
+      const rows = await prisma.stockMovement.findMany({
+        where: { createdAt: widened(range) },
+        select: {
+          id: true,
+          branchId: true,
+          ingredientId: true,
+          kind: true,
+          quantity: true,
+          quantityAfter: true,
+          unitCost: true,
+          note: true,
+          referenceId: true,
+          byName: true,
+          createdAt: true,
+          ingredient: { select: { costPerUnit: true } },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      });
+      const movements = [];
+      for (const row of rows) {
+        const branch = branchOf.get(row.branchId);
+        if (!branch) continue;
+        const businessDate = businessDateOf(branch, row.createdAt);
+        if (!inRange(businessDate, range)) continue;
+        const unitCost = row.unitCost ?? row.ingredient.costPerUnit;
+        movements.push({
+          id: row.id,
+          branchId: row.branchId,
+          ingredientId: row.ingredientId,
+          businessDate,
+          createdAt: row.createdAt.toISOString(),
+          kind: row.kind,
+          quantity: text(row.quantity),
+          quantityAfter: text(row.quantityAfter),
+          unitCost: text(unitCost),
+          value: text(row.quantity.times(unitCost).toDecimalPlaces(3)),
+          note: row.note,
+          referenceId: row.referenceId,
+          byName: row.byName,
+        });
+      }
+      return { from: range.from, to: range.to, movements };
+    },
+
     // Stock the ERP posts: goods it received at a branch or store, or a transfer leaving or
     // reaching one. Each key is posted once; posting it again changes nothing. Goods received
     // move the ingredient's cost to the average of what is on hand and what came in.

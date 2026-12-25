@@ -115,6 +115,9 @@ export function createAccountingRouter({
   router.get('/stock-costs', async (req, res) => {
     res.json(await service.stockCosts(parseWith(rangeQuery, req.query)));
   });
+  router.get('/stock-movements', async (req, res) => {
+    res.json(await service.stockMovements(parseWith(rangeQuery, req.query)));
+  });
   router.post('/stock', async (req, res) => {
     if (!stockPosts) {
       throw errors.conflict('PURCHASING_IN_POS', 'Purchases are entered in the POS');

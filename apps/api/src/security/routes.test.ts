@@ -46,11 +46,17 @@ const BRIDGE_ONLY = new Set([
   'GET /api/v1/accounting/ingredients',
   'GET /api/v1/accounting/stock-costs',
   'GET /api/v1/accounting/stock-on-hand',
+  'GET /api/v1/accounting/stock-movements',
   'POST /api/v1/accounting/stock',
   'GET /api/v1/accounting/recipes',
   'POST /api/v1/accounting/ingredients',
   'POST /api/v1/accounting/production',
   'POST /api/v1/accounting/revalue',
+  // The website's orders, placed with its own integration key (docs/specs/029-erp-link.md).
+  'GET /api/v1/accounting/online/menu',
+  'POST /api/v1/accounting/online/orders',
+  'POST /api/v1/accounting/online/orders/:id/settle',
+  'GET /api/v1/accounting/online/orders/:id',
 ]);
 
 // The routes for anybody signed in, whatever their permissions, and why.

@@ -249,6 +249,17 @@ describe('stock from the accounting system', () => {
     expect(moved.quantity.toFixed(3)).toBe('-4.000');
     expect(moved.unitCost?.toFixed(3)).toBe('0.250');
 
+    const today = new Date().toISOString().slice(0, 10);
+    const history = await withKey(key).get(
+      `/api/v1/accounting/stock-movements?from=${today}&to=${today}`,
+    );
+    expect(history.status).toBe(200);
+    const listed = (
+      history.body as { movements: { kind: string; quantity: string; value: string; note: string | null }[] }
+    ).movements;
+    expect(listed[0]).toMatchObject({ kind: 'transfer_out', quantity: '-4.000', value: '-1.000' });
+    expect(listed.filter((m) => m.kind === 'received')).toHaveLength(1);
+
     const onHand = await withKey(key).get('/api/v1/accounting/stock-on-hand');
     expect(
       (onHand.body as { stock: { ingredientId: string; quantity: string; value: string }[] }).stock,
