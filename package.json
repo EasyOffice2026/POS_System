@@ -21,6 +21,7 @@
     "infra:logs": "docker compose logs -f",
     "db:setup": "npm run db:deploy -w @pos/api && npm run db:seed -w @pos/api",
     "db:deploy": "npm run db:deploy -w @pos/api",
+    "db:check": "npm run db:check -w @pos/api",
     "db:migrate": "npm run db:migrate -w @pos/api",
     "db:seed": "npm run db:seed -w @pos/api",
     "admin:create": "npm run admin:create -w @pos/api --",

@@ -6,7 +6,7 @@ import { createMailer, type Mailer } from './lib/mailer';
 import { createMemoryMenuCache, type MenuCache } from './lib/menu-cache';
 import { createSupabaseStorage, type Storage } from './lib/storage';
 import { createPasswordHasher, hashProfiles, type PasswordHasher } from './lib/password';
-import type { PrismaClient } from './lib/prisma';
+import { poolOptions, type PrismaClient } from './lib/prisma';
 import { createTokenService } from './lib/tokens';
 import { authenticate, withTenant } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
@@ -72,6 +72,8 @@ export interface AppDeps {
   storage?: Storage;
   // Tests pass the ERP's public keys instead of fetching them (docs/specs/029-erp-link.md).
   ssoKeys?: JWTVerifyGetKey;
+  // Tests pass the migrations the readiness check expects; otherwise those of this build.
+  migrations?: readonly string[];
 }
 
 export function createApp({
@@ -84,6 +86,7 @@ export function createApp({
   mailer,
   storage,
   ssoKeys,
+  migrations,
 }: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
@@ -147,7 +150,10 @@ export function createApp({
 
   const v1 = express.Router();
   v1.use(createAccountingNotifier(config.accountingWebhook));
-  v1.use('/health', createHealthRouter({ prisma }));
+  v1.use(
+    '/health',
+    createHealthRouter({ prisma, schema: poolOptions(config.databaseUrl).schema, migrations }),
+  );
   v1.use(
     '/auth',
     createAuthRouter({ service: authService, authenticate: authenticate(tokens), config }),
