@@ -51,7 +51,7 @@
   "overrides": {
     "shell-quote": "^1.11.0",
     "deepmerge-ts": "^8.0.2",
-    "mysql2": "^3.24.5",
+    "mysql2": "^3.27.0",
     "effect": "^3.22.5"
   },
   "allowScripts": {
